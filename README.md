@@ -1,7 +1,7 @@
 # MS45.1.1bt Flasher Fork v1.3.3
 
-By XNORNeko. 
-A modified version/fork of Terraphantm's MS45-Flasher (https://github.com/terraphantm/MS45-Flasher). It uses EdiabasLib by uholeschak (https://github.com/uholeschak/ediabaslib). 
+- By XNORNeko. Sorry for the poor github release! This is my first time using github for a proper code project.
+- A modified version/fork of Terraphantm's MS45-Flasher (https://github.com/terraphantm/MS45-Flasher). It uses EdiabasLib by uholeschak (https://github.com/uholeschak/ediabaslib). 
 Thank you so much Terraphantm and uholeschak for all of the source code, it has helped immensely in this project.
 
 Supported DMEs:
