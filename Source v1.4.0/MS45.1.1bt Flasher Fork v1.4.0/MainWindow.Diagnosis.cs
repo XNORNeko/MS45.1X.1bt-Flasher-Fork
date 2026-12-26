@@ -70,7 +70,7 @@ namespace MS45_Flasher
                 return;
             Global.Port = port.Name;
             ForgetDME();
-            string problem = ComPorts.Save(port.Name);
+            string problem = ComPorts.Save("Port", port.Name);
             Status(problem == null ? "Using " + port.Name : "Using " + port.Name + " until you close the flasher. It was not saved: " + problem);
         }
 

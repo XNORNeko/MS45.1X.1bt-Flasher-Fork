@@ -87,17 +87,17 @@ namespace MS45_Flasher
             return names;
         }
 
-        //Saves the port to the .config file. Returns null, or the reason why it failed.
-        public static string Save(string port)
+        //Saves a setting to the .config file. Returns null, or the reason why it failed.
+        public static string Save(string name, string value)
         {
             try
             {
                 Configuration config = ConfigurationManager.OpenExeConfiguration(ConfigurationUserLevel.None);
                 KeyValueConfigurationCollection settings = config.AppSettings.Settings;
-                if (settings["Port"] == null)
-                    settings.Add("Port", port);
+                if (settings[name] == null)
+                    settings.Add(name, value);
                 else
-                    settings["Port"].Value = port;
+                    settings[name].Value = value;
                 config.Save(ConfigurationSaveMode.Modified);
                 return null;
             }

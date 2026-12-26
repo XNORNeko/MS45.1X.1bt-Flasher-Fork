@@ -1,4 +1,4 @@
-# MS45.1.1bt Flasher Fork v1.3.3
+# MS45.1.1bt Flasher Fork v1.4.0
 
 By XNORNeko.
 - A modified version/fork of Terraphantm's MS45-Flasher (https://github.com/terraphantm/MS45-Flasher). It uses EdiabasLib by uholeschak (https://github.com/uholeschak/ediabaslib). 
@@ -24,15 +24,15 @@ I tried my best to keep the same layout as the original flasher- I really like T
 
 **Identify and flash**
 
-![Flash page](Reference%20Photos/v1.3.3%20Main%20Identify%20Screen.png)
+![Flash page](Reference%20Photos/v1.4.0%20Main%20Identify%20Screen.png)
 
 **Fault codes**
 
-![Fault Codes page](Reference%20Photos/v1.3.3%20Main%20Fault%20Code%20Readout%20Screen.png)
+![Fault Codes page](Reference%20Photos/v1.4.0%20Main%20Fault%20Code%20Readout%20Screen.png)
 
 **Adaptations**
 
-![Adaptations page](Reference%20Photos/v1.3.3%20Main%20Adaptation%20Screen.png)
+![Adaptations page](Reference%20Photos/v1.4.0%20Main%20Adaptation%20Screen.png)
 
 # Changes
 - New name. I have been building custom MS45.1 software: MS45.1X.1bt (not affiliated with the MS4x wiki); this flasher was built to help support my custom software (and add some helpful features to the original).
@@ -40,6 +40,8 @@ I tried my best to keep the same layout as the original flasher- I really like T
 - Ability to recognize the program/tune and verify they work together. Will warn you if they do not match!
 
 - Warns if your cable is not set to 1ms.
+
+- Fast Write: skips the empty parts of the file and waits less between blocks, so flashing takes a little less time. It is on by default. If you have trouble flashing, turn it off (Options> Fast Write), and the flasher writes exactly like the original.
 
 - Ability to swap COM ports directly in the flasher.
 
@@ -50,6 +52,8 @@ I tried my best to keep the same layout as the original flasher- I really like T
 - Ability to correct the safety monitor checksum on tunes (0044570LO00S, used with program 0044570LO02S). For other versions, the flasher asks you to confirm before flashing.
 
 - Fixed a crash that could rarely happen after the flash was already erased.
+
+- Fixed the random "Security access denied" that could happen before reading or flashing. The DME cannot handle some of the login numbers, so the flasher now picks another one.
 
 - Updates DME Identify status after flashing.
 

@@ -3,7 +3,7 @@ Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio 15
 VisualStudioVersion = 15.0.28307.271
 MinimumVisualStudioVersion = 10.0.40219.1
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MS45.1.1bt Flasher Fork", "MS45.1.1bt Flasher Fork v1.3.3\MS45.1.1bt Flasher Fork.csproj", "{163F426A-E463-463E-8F64-F0A665DA81D6}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MS45.1.1bt Flasher Fork", "MS45.1.1bt Flasher Fork v1.4.0\MS45.1.1bt Flasher Fork.csproj", "{163F426A-E463-463E-8F64-F0A665DA81D6}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution

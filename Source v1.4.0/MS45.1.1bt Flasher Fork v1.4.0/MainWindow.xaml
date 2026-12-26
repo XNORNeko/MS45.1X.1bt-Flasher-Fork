@@ -17,6 +17,9 @@
                     <Separator/>
                     <MenuItem Header="E_xit" Click="Exit_Click"/>
                 </MenuItem>
+                <MenuItem Header="_Options">
+                    <MenuItem x:Name="FastWrite" Header="_Fast Write" IsCheckable="True" Click="FastWrite_Click" ToolTip="Skips empty areas and waits less between blocks. Turn it off if flashing fails."/>
+                </MenuItem>
                 <MenuItem Header="_Help">
                     <MenuItem Header="_About..." Click="About_Click"/>
                 </MenuItem>

@@ -17,6 +17,7 @@ namespace MS45_Flasher
         public static string sgbd = ConfigurationManager.AppSettings["defaultSGBD"] ?? "D_MOTOR.GRP"; //default if the .config is missing
         public static string ecuPath = ConfigurationManager.AppSettings["ecuPath"] ?? @"C:\Ediabas\Ecu";
         public static string Port = ConfigurationManager.AppSettings["Port"] ?? "COM1";
+        public static bool FastWrite = ConfigurationManager.AppSettings["FastWrite"] != "off";
         //I'd also like to add the ability to use a bluetooth interface
         public static byte[] openedFlash = null;
         public static byte[] openedMPC = null;

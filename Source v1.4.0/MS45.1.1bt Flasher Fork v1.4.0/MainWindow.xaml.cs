@@ -40,7 +40,8 @@ namespace MS45_Flasher
         const string FlashModeHelp = "The DME is not dead: it waits in flash mode and can be flashed again.\n" +
                                      "1. Leave the battery charger on. Do not close the flasher.\n" +
                                      "2. Ignition off for 30 seconds, then on again.\n" +
-                                     "3. Click Identify DME, then flash again. If it does not identify, you can still press the flash button.";
+                                     "3. Click Identify DME, then flash again. If it does not identify, you can still press the flash button.\n" +
+                                     "4. If it fails again, turn off Options > Fast Write.";
 
         bool busy = false;
         bool flashing = false;          //the window cannot be closed
@@ -55,6 +56,7 @@ namespace MS45_Flasher
             InitializeComponent();
             Closing += MainWindow_Closing;
             InitDiagnosis();
+            FastWrite.IsChecked = Global.FastWrite;
             UpdateButtons();
         }
 
@@ -126,8 +128,17 @@ namespace MS45_Flasher
         private void SetBusy(bool isBusy, bool isFlashing)
         {
             busy = isBusy;
+            FastWrite.IsEnabled = !isBusy;
             flashing = isBusy && isFlashing;
             UpdateButtons();
+        }
+
+        private void FastWrite_Click(object sender, RoutedEventArgs e)
+        {
+            Global.FastWrite = FastWrite.IsChecked;
+            string state = Global.FastWrite ? "Fast Write is on" : "Fast Write is off";
+            string problem = ComPorts.Save("FastWrite", Global.FastWrite ? "on" : "off");
+            Status(problem == null ? state : state + " until you close the flasher. It was not saved: " + problem);
         }
 
         private void UnloadFiles()
@@ -546,7 +557,7 @@ namespace MS45_Flasher
         {
             SetThreadExecutionState(EXECUTION_STATE.ES_CONTINUOUS | EXECUTION_STATE.ES_SYSTEM_REQUIRED | EXECUTION_STATE.ES_AWAYMODE_REQUIRED);
 
-            byte[] MemoryDump = { };
+            byte[] MemoryDump = new byte[end - start + 1];
             uint length = end - start + 1;
             uint lengthRemaining = length;
             uint segLength = 254;
@@ -566,6 +577,7 @@ namespace MS45_Flasher
                     return null;
                 }
 
+                Buffer.BlockCopy(MemoryRead, 0, MemoryDump, (int)bytesRead, MemoryRead.Length);
                 bytesRead += segLength;
 
                 start = start + segLength;
@@ -573,7 +585,6 @@ namespace MS45_Flasher
 
                 uint progress = bytesRead * 100 / length;
                 UpdateProgressBar(progress);
-                MemoryDump = MemoryDump.Concat(MemoryRead).ToArray();
 
 
             }
@@ -793,7 +804,7 @@ namespace MS45_Flasher
                         if (failed != null)
                             break;
                         Status(part.Text);
-                        if (!await Task.Run(() => FlashBlock(ediabas, part.Data, part.Start, part.End)))
+                        if (!await Task.Run(() => FlashAreas(ediabas, part)))
                             failed = part.Text;
                     }
 
@@ -878,11 +889,43 @@ namespace MS45_Flasher
             return null;
         }
 
-        private bool FlashBlock(EdiabasNet ediabas, byte[] toFlash, uint blockStart, uint blockEnd)
+        //Fast Write leaves out empty (FF) areas, the erase already made them empty.
+        //Every area is a download of its own, and starts and ends on a 64 byte page of the internal flash.
+        private bool FlashAreas(EdiabasNet ediabas, FlashPart part)
+        {
+            const uint Page = 64, Worth = 1024;     //a smaller gap takes less time than a new download
+            uint start = part.Start, at = part.Start, end = part.End + 1;
+
+            while (Global.FastWrite && Global.diagProtocol != "BMW-FAST" && at < end)
+            {
+                uint filled = at;
+                while (filled < end && part.Data[filled - part.Start] == 0xFF)
+                    ++filled;
+                uint gapStart = (at + Page - 1) / Page * Page, gapEnd = filled == end ? end : filled / Page * Page;
+                if (gapEnd >= gapStart + Worth)
+                {
+                    if (gapStart > start && !FlashBlock(ediabas, part.Data, start, gapStart - 1, part.Start, part.End))
+                        return false;
+                    start = gapEnd;
+                }
+                at = filled + 1;
+            }
+            return start >= end || FlashBlock(ediabas, part.Data, start, end - 1, part.Start, part.End);
+        }
+
+        private static byte[] FlashTelegram(byte[] header, byte[] data, int at, int length)
+        {
+            byte[] telegram = new byte[header.Length + length + 1];
+            header.CopyTo(telegram, 0);
+            Buffer.BlockCopy(data, at, telegram, header.Length, length);
+            telegram[telegram.Length - 1] = 3;
+            return telegram;
+        }
+
+        private bool FlashBlock(EdiabasNet ediabas, byte[] toFlash, uint blockStart, uint blockEnd, uint dataStart, uint dataEnd)
         {
             SetThreadExecutionState(EXECUTION_STATE.ES_CONTINUOUS | EXECUTION_STATE.ES_SYSTEM_REQUIRED | EXECUTION_STATE.ES_AWAYMODE_REQUIRED); //Should prevent system from going idle while flashing
 
-            uint blockStartOrig = blockStart;
             uint blockLength = blockEnd - blockStart + 1;
 
             byte[] flashAddressSet = new Byte[22];
@@ -895,7 +938,6 @@ namespace MS45_Flasher
 
 
             byte[] flashHeader = new Byte[21];
-            byte[] three = { 3 };
             int flashSegLength = 0xFD;
             flashHeader[0] = 1;
             flashHeader[13] = (byte)flashSegLength;
@@ -920,7 +962,7 @@ namespace MS45_Flasher
                 }
                 BitConverter.GetBytes(blockStart).CopyTo(flashHeader, 17);
 
-                if (!ExecuteJob(ediabas, flashJob, flashHeader.Concat(toFlash.Skip((int)(blockStart) - (int)blockStartOrig).Take(flashSegLength)).Concat(three).ToArray())
+                if (!ExecuteJob(ediabas, flashJob, FlashTelegram(flashHeader, toFlash, (int)(blockStart - dataStart), flashSegLength))
                     || !ResultNotBad(ediabas, "FLASH_SCHREIBEN_STATUS", "the DME reports that the block was not written")) //See Ediabas comments for details on what the flash message should look like
                 {
                     string error = "Flash failed at 0x" + blockStart.ToString("X") + ": " + lastError;
@@ -933,7 +975,7 @@ namespace MS45_Flasher
                 blockStart += (uint)flashSegLength;
                 blockLength -= (uint)flashSegLength;
 
-                uint progress = (blockStart - blockStartOrig) * 100 / (blockEnd - blockStartOrig);
+                uint progress = (blockStart - dataStart) * 100 / (dataEnd - dataStart);
                 UpdateProgressBar(progress);
 
             }
@@ -997,21 +1039,26 @@ namespace MS45_Flasher
             byte[] serialNumber = serialReply.Skip(serialReply.Length - 5).Take(4).ToArray(); //DME uses last 4 bytes of serial number in authentication message
             byte[] userID = new byte[4]; //user ID can be any 4 bytes. 
             Random rng = new Random();
-            rng.NextBytes(userID); //Probably a bit wasteful to use a random number generator over pulling 4 bytes out of my ass, but whatever.
-
-            if (!ExecuteJob(ediabas, "authentisierung_zufallszahl_lesen", "3;0x" + BitConverter.ToUInt32(userID.Reverse().ToArray(), 0).ToString("X")))//Request random number, passing the "userID" generated above as an argument
-                return false;
-            byte[] seed = GetResult_ByteArray("ZUFALLSZAHL", ediabas.ResultSets); //DME sends a random number
-
-
-            byte[] message;
-            try
+            byte[] message = null;
+            for (int i = 0; i < 20 && message == null; ++i)
             {
-                message = ChecksumsSignatures.GetSecurityAccessMessage(userID, serialNumber, seed);
+                rng.NextBytes(userID); //Probably a bit wasteful to use a random number generator over pulling 4 bytes out of my ass, but whatever.
+                if (!ExecuteJob(ediabas, "authentisierung_zufallszahl_lesen", "3;0x" + BitConverter.ToUInt32(userID.Reverse().ToArray(), 0).ToString("X")))//Request random number, passing the "userID" generated above as an argument
+                    return false;
+                byte[] seed = GetResult_ByteArray("ZUFALLSZAHL", ediabas.ResultSets); //DME sends a random number
+
+                try
+                {
+                    message = ChecksumsSignatures.GetSecurityAccessMessage(userID, serialNumber, seed);
+                    //The DME refuses small signatures even when they are right: it takes too long to calculate them. Byte 85 is the highest one.
+                    if (message[85] < 16)
+                        message = null;
+                }
+                catch (Exception) { } //an answer with leading zeros cannot be sent
             }
-            catch (Exception) //an answer with leading zeros cannot be sent, the next try gets a new random number
+            if (message == null)
             {
-                lastError = "the login number can not be used, just try again";
+                lastError = "no usable random number from the DME, just try again";
                 return false;
             }
 
@@ -1036,7 +1083,7 @@ namespace MS45_Flasher
                     return false;
                 }
 
-                if (!ExecuteJob(ediabas, "SET_PARAMETER", ";115200;;15"))
+                if (!ExecuteJob(ediabas, "SET_PARAMETER", ";115200;;" + (Global.FastWrite ? "13" : "15")))
                 {
                     return false;
                 }
